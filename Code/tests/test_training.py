@@ -11,8 +11,10 @@ import numpy as np
 import torch
 
 from knee_mri import data, train
+from knee_mri.metrics import evaluate
 from knee_mri.models import load_models
 from knee_mri.operators import SIDE, center_crop, ifft2c
+from knee_mri.pipeline import solve
 
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs/train.json"
@@ -71,6 +73,21 @@ class TrainingTests(unittest.TestCase):
             models, hashes = load_models(output, device)
             self.assertEqual(set(models), {"diffusion", "guide", "calibration"})
             self.assertTrue(all(torch.isfinite(p).all() for net in models.values() for p in net.parameters()))
+            # Run a different synthetic acquisition through the saved, reloaded weights.
+            unseen = (rng.normal(size=shape) + 1j * rng.normal(size=shape)).astype(np.complex64)
+            target = np.abs(center_crop(ifft2c(unseen), (SIDE, SIDE)))
+            with h5py.File(root / "check.h5", "w") as f:
+                f.attrs.update(patient_id="check", acquisition="test", max=target.max())
+                f["kspace"] = unseen[None]
+                f["reconstruction_esc"] = target[None]
+                f["ismrmrd_header"] = xml
+            volume = data.Volume("check.h5", "check", "test", "test", 1)
+            check = data.load_slice(root, volume, 0)
+            image, trace, calls = solve(models, check.measured, check.mask, check.support, seed=13)
+            self.assertEqual((len(trace), calls), (10, 10))
+            scores = evaluate(image, check)
+            self.assertTrue(all(np.isfinite(value) for value in scores.values()))
+            self.assertLess(scores["dc_residual"], 2e-5)
             train.train(cache, output, config, device)
             self.assertEqual(load_models(output, device)[1], hashes)
             with (cache / "pairs.bin").open("ab") as stream:

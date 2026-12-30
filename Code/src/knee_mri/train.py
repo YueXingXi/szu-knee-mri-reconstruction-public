@@ -11,6 +11,7 @@ import time
 import numpy as np
 import torch
 
+from . import code_dir
 from .data import check_cache, read_pair, write_json
 from .models import ANGLES, corrupt, fidelity, load_checkpoint, magnitude_prediction, make_network
 from .operators import SIDE, center_crop, file_hash
@@ -186,7 +187,7 @@ def train(cache, output, config, device):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("configs/train.json"))
+    parser.add_argument("--config", type=Path, default=code_dir() / "configs/train.json")
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")

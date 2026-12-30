@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import code_dir
 from .data import (DEFAULT_SEED, DRAW_SEED, FRACTIONS, SPLIT_SHA256,
                    draw_digest, evaluation_cases, training_draws, verified_volumes)
 from .operators import file_hash
@@ -75,7 +76,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--example", type=Path, help="Synthetic phantom NPZ, no MRI data needed")
     mode.add_argument("--data", type=Path, help="Directory containing all 199 original H5 files")
-    parser.add_argument("--manifest", type=Path, default=Path("data/manifest.json"))
+    parser.add_argument("--manifest", type=Path, default=code_dir() / "data/manifest.json")
     args = parser.parse_args()
     if args.example:
         verify_example(args.example)

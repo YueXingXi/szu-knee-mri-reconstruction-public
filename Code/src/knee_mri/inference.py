@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from . import code_dir
 from .models import load_models
 from .operators import SIDE, center_crop, dc_residual
 from .pipeline import solve
@@ -14,7 +15,7 @@ from .pipeline import solve
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--weights", type=Path, default=Path("weights"))
+    parser.add_argument("--weights", type=Path, default=code_dir() / "weights")
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True, help="New output NPZ file")
     parser.add_argument("--seed", type=int, default=13, help="Effective per-slice noise seed")

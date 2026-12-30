@@ -1,17 +1,16 @@
-# Only the reproducible package and aggregate report belong in this repository.
+# Allow only the project, documentation and aggregate results.
 /*
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/requirements.txt
+!/pyproject.toml
 !/LICENSE
 !/Code/
 /Code/*
-!/Code/pyproject.toml
-!/Code/requirements.txt
 !/Code/configs/
 !/Code/data/
 /Code/data/*
-!/Code/data/README.md
 !/Code/data/manifest.json
 !/Code/src/
 !/Code/tests/
@@ -24,6 +23,8 @@
 !/Code/results/published/failures.csv
 !/Code/results/published/ablation.csv
 !/Code/results/published/comparison.png
+!/Code/results/published/ablation.png
+!/Code/results/published/sequence_effects.png
 !/Code/results/published/failures.png
 !/Code/results/published/phantom.png
 

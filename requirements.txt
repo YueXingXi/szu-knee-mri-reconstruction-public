@@ -1,0 +1,8 @@
+# From the repository root, pip install -e . installs this list and the local package.
+# For CUDA, install a compatible PyTorch build first.
+torch>=2.6
+numpy>=1.26
+scipy>=1.11
+h5py>=3.10
+scikit-image>=0.22
+matplotlib>=3.8

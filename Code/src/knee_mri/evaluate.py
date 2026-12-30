@@ -10,6 +10,7 @@ import numpy as np
 import torch
 from matplotlib.figure import Figure
 
+from . import code_dir
 from .data import DEFAULT_SEED, FRACTIONS, evaluation_cases, load_slice, volumes_for, write_json
 from .figures import LABELS, render
 from .metrics import evaluate, reconstruction_magnitude
@@ -93,20 +94,48 @@ def save_report(rows, output):
     print("Patient means", *(f"{k}={final[k]:.6f}" for k in METRICS))
 
 
-def save_worst(path, ssim, sample, result):
-    """Save the lowest-SSIM case locally with a common intensity scale."""
-    ref = sample.reference
-    initial = reconstruction_magnitude(ifft2c(sample.measured), sample)
-    final = reconstruction_magnitude(result, sample)
-    fig = Figure(figsize=(12, 3.6), layout="constrained")
-    fig.suptitle(f"Lowest SSIM in this run  /  {ssim:.4f}  /  {CONTRAST[sample.volume.acquisition]}")
-    panels = [("Zero-filled", initial), ("Final model", final), ("ESC reference", ref),
-              ("Absolute error × 4", 4 * np.abs(final - ref))]
-    for ax, (title, array) in zip(fig.subplots(1, 4), panels):
-        ax.set_title(title)
-        ax.imshow(array, cmap="gray", vmin=0, vmax=sample.reference_max)
-        ax.set_axis_off()
-    fig.savefig(path, dpi=140)
+def case_ranks(rows):
+    """Choose the minimum, lower median and maximum in stable slice SSIM order."""
+    order = sorted(range(len(rows)), key=lambda i: rows[i]["ssim"])
+    last = len(order) - 1
+    return [(rank + 1, order[rank]) for rank in sorted({0, last // 2, last})]
+
+
+def save_cases(output, data, rows, cases, predictions):
+    """Render local examples without identifiers or a second network pass."""
+    selected = []
+    for rank, i in case_ranks(rows):
+        volume, _, index = cases[i]
+        sample = load_slice(data, volume, index)
+        initial = reconstruction_magnitude(ifft2c(sample.measured), sample)
+        final = predictions[i]
+        panels = (initial, final, sample.reference, 4 * np.abs(final - sample.reference))
+        selected.append((rank, rows[i], panels, sample.reference_max))
+
+    def draw(path, items):
+        height = 1.0 + 2.6 * len(items)
+        fig = Figure(figsize=(12.6, height))
+        fig.subplots_adjust(left=.155, right=.985, top=1 - .88 / height, bottom=.08 / height,
+                            hspace=.035, wspace=.025)
+        title = "Lowest slice SSIM" if len(items) == 1 else "Slices ranked by final model SSIM"
+        fig.text(.02, 1 - .35 / height, title, size=16, weight="bold", color="#132f46")
+        fig.text(.985, 1 - .35 / height, "Intensity scale per row: 0 to volume ESC peak",
+                 ha="right", size=10, color="#51687b")
+        grid = fig.subplots(len(items), 4, squeeze=False)
+        for ax, label in zip(grid[0], ("Zero-filled", "Final model", "ESC reference", "Absolute error × 4")):
+            ax.set_title(label, size=12, color="#132f46", weight="bold")
+        for axes, (rank, row, panels, peak) in zip(grid, items):
+            axes[0].text(-.07, .5, f"Rank {rank} / {len(rows)}\n{row['contrast']}\nSSIM {row['ssim']:.4f}",
+                         transform=axes[0].transAxes, ha="right", va="center", linespacing=1.6,
+                         size=11, weight="bold", color="#132f46")
+            for ax, panel in zip(axes, panels):
+                ax.imshow(panel, cmap="gray", vmin=0, vmax=peak, interpolation="nearest")
+                ax.set_axis_off()
+        fig.savefig(path, dpi=180)
+
+    draw(output / "worst_slice.png", selected[:1])
+    if len(selected) > 1:
+        draw(output / "representative_cases.png", selected)
 
 
 def run(data, weights, output, device, limit=None):
@@ -125,7 +154,7 @@ def run(data, weights, output, device, limit=None):
     write_json(output / "protocol.json", dict(weights=hashes, mask_seed=DEFAULT_SEED, seed=13,
                acceleration=4, fractions=FRACTIONS, slices=len(cases), torch=str(torch.__version__),
                device=str(device)))
-    rows, worst = [], None
+    rows, predictions = [], []
     for n, (v, ordinal, index) in enumerate(cases, 1):
         sample = load_slice(data, v, index)
         image, trace, calls = solve(models, sample.measured, sample.mask, sample.support,
@@ -137,19 +166,19 @@ def run(data, weights, output, device, limit=None):
         patient_volumes = [w for w in volumes if w.patient_group == v.patient_group]
         rows.append(dict(group=groups.index(v.patient_group) + 1, volume=patient_volumes.index(v) + 1,
                          sample=ordinal, contrast=CONTRAST[v.acquisition], method="final", **scores))
-        if worst is None or scores["ssim"] < worst[0]:
-            worst = scores["ssim"], sample, image
+        # Keep only the magnitude crops until the cohort ranks are known (~47 MiB).
+        predictions.append(reconstruction_magnitude(image, sample))
         if n == 1 or n % 10 == 0:
             print(f"Scored {n}/{len(cases)}", flush=True)
     write_csv(output / "scores.csv", rows)
     save_report(rows, output)
-    save_worst(output / "worst_slice.png", *worst)
+    save_cases(output, data, rows, cases, predictions)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--weights", type=Path, default=Path("weights"))
+    parser.add_argument("--weights", type=Path, default=code_dir() / "weights")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--limit", type=int, help="Score only the first N slices for a smoke test")
