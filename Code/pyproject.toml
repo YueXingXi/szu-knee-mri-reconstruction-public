@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "szu-knee-mri"
+version = "1.0.0"
+description = "Single-coil knee MRI reconstruction with conditional diffusion and Haar corrections"
+license = "MIT"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["knee_mri*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"knee_mri.fastmri_unet" = ["LICENSE.md"]

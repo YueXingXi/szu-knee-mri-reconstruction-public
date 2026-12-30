@@ -1,0 +1,12 @@
+{
+  "diffusion": {"epochs": 3, "lr": 0.001, "min_lr": 0.0001},
+  "refine": {
+    "epochs": 1, "lr": 0.0004, "min_lr": 0.00004,
+    "height": 128, "noise": 0.2, "gradient_clip": 1.0
+  },
+  "guide": {"epochs": 4, "lr": 0.001, "min_lr": 0.0001},
+  "calibration": {
+    "epochs": 1, "lr": 0.001, "min_lr": 0.0001,
+    "noise": 0.2, "strength": 0.9, "correction_steps": 3, "gradient_clip": 1.0
+  }
+}
