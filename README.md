@@ -4,7 +4,20 @@
 
 在 fastMRI 膝关节数据的 19 人内部复核中，最终模型的 **SSIM 为 0.71223，HFEN 为 0.67110**。相对训练 1,200 步的 U-Net，SSIM 提高 0.01782，HFEN 降低 6.69%。相对训练 4,800 步的引导 U-Net，HFEN 更低，SSIM 未显示明确优势。
 
-[快速开始](#快速开始) · [数据和权重](#数据和权重) · [训练](#训练) · [评测](#评测) · [单片推理](#单片推理) · [结果与误差分析](#结果与误差分析)
+[快速开始](#快速开始) · [数据和权重](#数据和权重) · [数据清单与校验](Code/data/README.md) · [训练](#训练) · [评测](#评测) · [单片推理](#单片推理) · [结果与误差分析](#结果与误差分析)
+
+**实验数据来自 NYU fastMRI Knee Singlecoil Validation。** 本地使用了官方验证集的全部 199 卷。最终模型只使用这一套真实数据。仓库提供[数据清单](Code/data/manifest.json)和[合成输入](Code/data/phantom.npz)，真实 H5 由使用者向 [NYU 申请获取](https://fastmri.med.nyu.edu/)。
+
+## 复现材料索引
+
+| 内容 | 文件与运行说明 |
+| --- | --- |
+| 1. 源代码 | [训练](Code/src/knee_mri/train.py) · [推理](Code/src/knee_mri/inference.py) · [评测](Code/src/knee_mri/evaluate.py) |
+| 2. 配置 | [训练超参数](Code/configs/train.json) · [模型结构](Code/src/knee_mri/models.py) · 用 `--data`、`--cache`、`--weights` 指定本地目录 |
+| 3. 依赖 | [requirements.txt](Code/requirements.txt) · [pyproject.toml](Code/pyproject.toml) |
+| 4. 运行说明 | [安装与重绘图表](#快速开始) · [预处理与训练](#训练) · [单片推理](#单片推理) · [评测](#评测) |
+| 5. 结果与关键图 | [主表](Code/results/published/summary.csv) · [消融表](Code/results/published/ablation.csv) · [低分样本分析](#结果与误差分析) · [本地生成真实失败样本图](#评测) |
+| 6. 数据与权重 | [获取、划分和校验](Code/data/README.md) · [预处理脚本](Code/src/knee_mri/data.py) · [从头训练权重](#训练) |
 
 ![五种方法按患者等权统计的 SSIM、PSNR、NMSE 和 HFEN](Code/results/published/comparison.png)
 
@@ -23,6 +36,7 @@ Windows PowerShell 运行 `.\.venv\Scripts\Activate.ps1`，Linux 或 macOS 运�
 ```bash
 python -m pip install --upgrade pip
 python -m pip install -e .
+python -m knee_mri.audit --example data/phantom.npz
 python -m unittest discover -s tests -v
 python -m knee_mri.figures --input results/published/summary.csv --output runs/summary
 ```
@@ -33,20 +47,27 @@ python -m knee_mri.figures --input results/published/summary.csv --output runs/s
 
 ## 数据和权重
 
-1. 通过 [NYU fastMRI 申请页](https://fastmri.med.nyu.edu/) 阅读并接受协议，申请 Knee MRI 原始 k 空间数据。按授权邮件提供的下载方式，选取 **Knee Singlecoil Validation**。也可查看 [NYU 数据目录](https://datacatalog.med.nyu.edu/dataset/10389)。
-2. 将解压后的 199 个原名 `.h5` 文件直接放入 `Code/data/singlecoil_val/`。可以用 `--data` 指定其他目录。评测和预处理均校验文件名、患者分组、序列和切片数，混入额外卷、重命名或缺卷会中止运行。
-3. 通过下方训练命令从头生成权重。公开仓库不提供原始数据、患者级记录、真实病例图或预训练权重。已有配套权重的用户可直接指定 `--weights`，无需重训或下载外部扩散模型。
+1. 在 [NYU fastMRI 申请页](https://fastmri.med.nyu.edu/) 阅读协议并提交个人申请。选择 Knee MRI 原始 k 空间的 **Knee Singlecoil Validation**，按授权邮件的指引下载。数据来源与引用见 [NYU 数据目录](https://datacatalog.med.nyu.edu/dataset/10389)。
+2. 将 199 个原名 `.h5` 文件直接放入 `Code/data/singlecoil_val/`。若已存于仓库根目录的 `MRIreconstruction/singlecoil_val/`，请在下列所有命令中使用 `--data ../MRIreconstruction/singlecoil_val`，无需移动或重复下载。
+3. 运行下方命令检查完整数据。程序只读本机文件，核对分组、抽样顺序和整套 H5 的字节摘要。校验会读取约 19.38 GB 数据。具体算法及异常处理见[数据说明](Code/data/README.md)。
+
+```bash
+python -m knee_mri.audit --data data/singlecoil_val
+```
+
+**权重获取方式**　按[训练步骤](#训练)从头生成三份推理权重。已有原实验权重的用户可以将 `--weights runs/models` 换成 `--weights weights`，前提是三组文件已放在 `Code/weights/`。仓库未提供预训练权重下载。历史 DDS 仅用于报告对照，复现最终模型无需另取 DDS 权重或其他数据集。
 
 ### 数据划分和预处理
 
-原始验证集共 96 人、199 卷、7,135 张切片。这里从同一来源重新划分训练、开发和内部复核组，因此不能视为官方独立测试成绩。
+官方验证集共 96 人、199 卷、7,135 张切片。下表的“可用切片”统计每组全部原始层数，实际训练和主评测分别只使用 1,200 张和 120 张。项目对同一来源的数据重新划分，所列成绩仅代表内部复核。
 
-| 用途 | 人数 | 使用方式 |
-| --- | ---: | --- |
-| 训练 | 58 | 从 121 卷中无放回抽取 1,200 张切片，四阶段复用 |
-| 开发选参 | 8 | 开发组按患者散列标识排序的前 8 人，用于选参 |
-| 锁定后复核 | 11 | 其余开发患者，未用于选参 |
-| 历史内部复核 | 19 | 40 卷，每卷取 3 层，共 120 张，构成下方主表 |
+| 用途 | 人数 | 卷数 | 可用切片 | 使用方式 |
+| --- | ---: | ---: | ---: | --- |
+| 训练 | 58 | 121 | 4,357 | 无放回抽取 1,200 张，四阶段复用 |
+| 开发选参 | 8 | 16 | 604 | 选择校正参数 |
+| 锁定后复核 | 11 | 22 | 774 | 其余开发患者，未用于选参 |
+| 历史内部复核 | 19 | 40 | 1,400 | 每卷取 3 层，共 120 张，构成主表 |
+| 合计 | 96 | 199 | 7,135 | 同一患者不跨组 |
 
 [data.py](Code/src/knee_mri/data.py) 按 H5 的 `patient_id` 分组，以种子 20261119 确定患者顺序，按 60% / 20% / 20% 分配。同一患者的所有卷留在同一组。训练抽样种子为 13。
 
@@ -93,15 +114,14 @@ python -m knee_mri.evaluate --data data/singlecoil_val --weights runs/models --d
 
 ## 单片推理
 
-第一条命令生成纯数学体模与模拟测量，不依赖患者数据。后两条使用训练好的权重重建体模并绘制误差图。
+仓库已附带纯数学体模的模拟测量。使用训练好的权重，可直接重建这份示例并绘制误差图。需要自行生成输入时，运行 `python -m knee_mri.phantom --output runs/simulation`。
 
 ```bash
-python -m knee_mri.phantom --output runs/demo
-python -m knee_mri.inference --weights runs/models --input runs/demo/observed.npz --output runs/demo/result.npz --device cpu
+python -m knee_mri.inference --weights runs/models --input data/phantom.npz --output runs/demo/result.npz --device cpu
 python -m knee_mri.phantom --output runs/demo --result runs/demo/result.npz
 ```
 
-换用自己的测量时只需运行第二条命令，将 `--input` 改为自己的 NPZ，`--output` 指向新文件。输入使用居中、正交归一化的二维傅里叶变换约定。
+换用自己的测量时只需运行第一条命令，将 `--input` 改为自己的 NPZ，`--output` 指向新文件。输入使用居中、正交归一化的二维傅里叶变换约定。
 
 | NPZ 字段 | 类型与形状 | 含义 |
 | --- | --- | --- |
@@ -151,7 +171,7 @@ python -m knee_mri.phantom --output runs/demo --result runs/demo/result.npz
 
 本研究限于单中心回顾性欠采样。历史复核组在早期实验中已查看，各方法训练预算不同，只有一个训练种子。4× 表示模拟的采样线比例，不能据此推断临床扫描时间、病灶检出能力或诊断效果。本项目未进行临床验证。
 
-项目代码以 [MIT 许可证](LICENSE) 发布。U-Net 采用 [fastMRI 实现](https://github.com/facebookresearch/fastMRI/tree/91f2df4711adbb6d643df1810f234e4abcf5881b/fastmri/models)，保留其[原许可证](Code/src/knee_mri/fastmri_unet/LICENSE.md)。数据使用另受 [NYU fastMRI 协议](https://fastmri.med.nyu.edu/) 约束。
+项目代码以 [MIT 许可证](LICENSE) 发布。U-Net 采用 [fastMRI 实现](https://github.com/facebookresearch/fastMRI/tree/91f2df4711adbb6d643df1810f234e4abcf5881b/fastmri/models)，保留其[原许可证](Code/src/knee_mri/fastmri_unet/LICENSE.md)。数据使用另受 [NYU fastMRI 协议](https://fastmri.med.nyu.edu/) 约束。NYU fastMRI Initiative 提供研究数据，其研究人员未参与本项目的数据分析或报告撰写。
 
 - Knoll et al. [fastMRI: A Publicly Available Raw k-Space and DICOM Dataset of Knee Images for Accelerated MR Image Reconstruction Using Machine Learning](https://doi.org/10.1148/ryai.2020190007). Radiology: Artificial Intelligence, 2020.
 - Zbontar et al. [fastMRI: An Open Dataset and Benchmarks for Accelerated MRI](https://arxiv.org/abs/1811.08839), 2018.

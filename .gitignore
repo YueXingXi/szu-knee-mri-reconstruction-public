@@ -9,6 +9,10 @@
 !/Code/pyproject.toml
 !/Code/requirements.txt
 !/Code/configs/
+!/Code/data/
+/Code/data/*
+!/Code/data/README.md
+!/Code/data/manifest.json
 !/Code/src/
 !/Code/tests/
 !/Code/results/
@@ -31,6 +35,7 @@ __pycache__/
 *.pth
 *.h5
 *.npz
+!/Code/data/phantom.npz
 *.npy
 *.bin
 *.dcm

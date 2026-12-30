@@ -15,6 +15,7 @@ from .operators import SIDE, center_crop, file_hash, ifft2c, training_strip
 
 DEFAULT_SEED = 20261119
 DRAW_SEED = 13
+FRACTIONS = (.25, .5, .75)
 SPLIT_SHA256 = "047f31cd6974a58232b917bebc3c5074c28adf30158655d851a38dc6a2ce9972"
 
 
@@ -78,6 +79,11 @@ def volumes_for(data, split):
     if split not in ("development", "test"):
         raise ValueError("Select development or test for scoring")
     return [v for v in verified_volumes(data) if v.split == split]
+
+
+def evaluation_cases(volumes):
+    """Use the same three slice positions in evaluation and dataset verification."""
+    return [(v, i, int((v.n_slices - 1) * f)) for v in volumes for i, f in enumerate(FRACTIONS, 1)]
 
 
 def encoding_bounds(xml, width):
@@ -153,6 +159,10 @@ def training_draws(volumes, count=1200):
     return [(*pool[pos], int(rng.integers(2**31))) for pos in rng.permutation(len(pool))[:count]]
 
 
+def draw_digest(draws):
+    return _digest(json.dumps([(v.filename, i, seed) for v, i, seed in draws]))
+
+
 def training_pair(data, volume, index, seed):
     """Preserve all encoded columns. Only the middle 320 rows are needed for supervision."""
     if volume.split != "train":
@@ -182,7 +192,7 @@ def write_json(path, obj):
 def prepare(data, cache, count=1200):
     """Write normalized float16 pairs in one variable-width, local binary file."""
     draws = training_draws(verified_volumes(data), count)
-    draw_hash = _digest(json.dumps([(v.filename, i, seed) for v, i, seed in draws]))
+    draw_hash = draw_digest(draws)
     cache.mkdir(parents=True, exist_ok=True)
     path = cache / "pairs.bin"
     meta = cache / "index.json"

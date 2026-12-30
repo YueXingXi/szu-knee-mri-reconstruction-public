@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from matplotlib.figure import Figure
 
-from .data import DEFAULT_SEED, load_slice, volumes_for, write_json
+from .data import DEFAULT_SEED, FRACTIONS, evaluation_cases, load_slice, volumes_for, write_json
 from .figures import LABELS, render
 from .metrics import evaluate, reconstruction_magnitude
 from .models import load_models
@@ -19,7 +19,6 @@ from .pipeline import noise_seed, solve
 
 
 METRICS = ("ssim", "psnr", "nmse", "hfen")
-FRACTIONS = (.25, .5, .75)
 CONTRAST = {"CORPD_FBK": "PD", "CORPDFS_FBK": "PD-FS"}
 
 
@@ -115,7 +114,7 @@ def run(data, weights, output, device, limit=None):
         raise FileExistsError(f"Use a new evaluation directory: {output}")
     volumes = volumes_for(data, "test")
     groups = sorted({v.patient_group for v in volumes})
-    cases = [(v, i, int((v.n_slices - 1) * f)) for v in volumes for i, f in enumerate(FRACTIONS, 1)]
+    cases = evaluation_cases(volumes)
     if limit is not None and not 1 <= limit <= len(cases):
         raise ValueError(f"--limit must be between 1 and {len(cases)}")
     cases = cases[:limit]

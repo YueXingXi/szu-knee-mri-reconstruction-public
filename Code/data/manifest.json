@@ -1,0 +1,52 @@
+{
+  "dataset": "NYU fastMRI Knee Singlecoil Validation",
+  "source": "https://fastmri.med.nyu.edu/",
+  "total": {
+    "patients": 96,
+    "volumes": 199,
+    "available_slices": 7135,
+    "pd_volumes": 100,
+    "pd_fs_volumes": 99
+  },
+  "bytes": 19375391592,
+  "train": {
+    "patients": 58,
+    "volumes": 121,
+    "available_slices": 4357,
+    "pd_volumes": 61,
+    "pd_fs_volumes": 60
+  },
+  "development_tuning": {
+    "patients": 8,
+    "volumes": 16,
+    "available_slices": 604,
+    "pd_volumes": 8,
+    "pd_fs_volumes": 8
+  },
+  "development_check": {
+    "patients": 11,
+    "volumes": 22,
+    "available_slices": 774,
+    "pd_volumes": 11,
+    "pd_fs_volumes": 11
+  },
+  "internal_test": {
+    "patients": 19,
+    "volumes": 40,
+    "available_slices": 1400,
+    "pd_volumes": 20,
+    "pd_fs_volumes": 20
+  },
+  "split_seed": 20261119,
+  "draw_seed": 13,
+  "training_slices": 1200,
+  "evaluation_slices": 120,
+  "evaluation_fractions": [
+    0.25,
+    0.5,
+    0.75
+  ],
+  "split_sha256": "047f31cd6974a58232b917bebc3c5074c28adf30158655d851a38dc6a2ce9972",
+  "training_selection_sha256": "f412725cb2d5b6bb5a680a3a444942dd21a4e0a969c5ebdca8d7a308dd89bee3",
+  "collection_sha256": "39a62a08b42f7317eee0f8c9ca76d8ac2560917fd7b494f2d46d51050f8ee464"
+}
